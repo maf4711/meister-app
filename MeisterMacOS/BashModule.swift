@@ -59,13 +59,16 @@ struct BashModule: Identifiable, Hashable {
         .init(id: "autopilot",       title: "Autopilot",           symbol: "clock.arrow.2.circlepath",  group: .storage,      command: []), // native Swift, scheduler
         .init(id: "storage-forecast", title: "Storage Forecast",   symbol: "chart.line.uptrend.xyaxis", group: .storage,      command: []), // native Swift
         .init(id: "extended-attributes", title: "Extended Attrs",  symbol: "doc.badge.gearshape",       group: .storage,      command: []), // native Swift
-        .init(id: "symlink-inspector", title: "Symlink Inspector", symbol: "link.badge.exclamationmark", group: .storage,     command: []), // native Swift
+        .init(id: "symlink-inspector", title: "Symlink Inspector", symbol: "link", group: .storage,     command: []), // native Swift
         .init(id: "system-cleanup",  title: "System Cleanup",      symbol: "sparkles",                  group: .storage,      command: []), // native Swift
         .init(id: "uninstaller",     title: "Uninstaller",         symbol: "trash.square",              group: .storage,      command: []), // native Swift
+        .init(id: "bloatware",       title: "Bloatware Remover",   symbol: "exclamationmark.shield.fill", group: .storage,   command: []), // native Swift
         .init(id: "large-old-files", title: "Large & Old Files",   symbol: "doc.zipper",                group: .storage,      command: []), // native Swift
         .init(id: "duplicates",      title: "Duplicate Finder",    symbol: "doc.on.doc",                group: .storage,      command: []), // native Swift
         .init(id: "undo-cleanup",    title: "Undo Last Cleanup",   symbol: "arrow.uturn.backward.circle", group: .storage,    command: []), // native Swift
         .init(id: "disk",            title: "Disk Analyzer",       symbol: "externaldrive",             group: .storage,      command: ["disk"]),
+        .init(id: "purge",           title: "Purgeable Space",     symbol: "externaldrive.badge.minus", group: .storage,      command: ["purge"]),
+        .init(id: "purge-do",        title: "Free Purgeable Space", symbol: "externaldrive.fill.badge.minus", group: .storage, command: ["purge", "--do"], runsLive: true, destructive: true),
         .init(id: "large-files",     title: "Large Files",         symbol: "doc.badge.gearshape",       group: .storage,      command: ["-L", "-n"]),
         .init(id: "caches",          title: "Clean Caches",        symbol: "archivebox",                group: .storage,      command: ["-C", "-n"]),
         .init(id: "trash",           title: "Empty Trash",         symbol: "trash",                     group: .storage,      command: ["-T", "-n"]),
@@ -167,6 +170,8 @@ extension BashModule {
             SystemCleanupView()
         case "uninstaller":
             UninstallerView()
+        case "bloatware":
+            BloatwareView()
         case "large-old-files":
             LargeFilesView()
         case "duplicates":
@@ -262,5 +267,60 @@ extension BashModule {
         default:
             BashOutputView(module: self)
         }
+    }
+}
+
+// Shared search index: every module remains discoverable by title, ID, group and CLI command.
+extension BashModule {
+    private static let searchAliases: [String: String] = [
+        "dashboard": "übersicht zustand start",
+        "health-score": "gesundheit bewertung diagnose",
+        "system-cleanup": "aufräumen bereinigen speicher cache",
+        "quick-clean": "schnell aufräumen bereinigen",
+        "auto-clean-all": "alles aufräumen bereinigen",
+        "duplicates": "duplikate doppelte dateien",
+        "large-old-files": "große alte dateien speicher voll",
+        "uninstaller": "apps programme deinstallieren entfernen",
+        "security-status": "sicherheit schutz firewall filevault gatekeeper sip",
+        "time-machine": "backup sicherung snapshots",
+        "undo-cleanup": "wiederherstellen rückgängig papierkorb",
+        "wifi": "wlan internet verbindung diagnose",
+        "network-connections": "netzwerk verbindungen internet",
+        "memory-pressure": "arbeitsspeicher ram langsam",
+        "process-manager": "prozesse cpu langsam beenden",
+        "login-items": "autostart startobjekte dienste",
+        "addressbook": "kontakte adressbuch icloud",
+        "storage-forecast": "speicher prognose festplatte voll",
+        "purge": "löschbar purgeable snapshots icloud speicher freigeben",
+        "battery": "akku batterie ladezustand",
+        "system-updates": "aktualisieren updates macos",
+        "browser-privacy": "browser datenschutz verlauf cookies",
+        "maintain-dry": "wartung vorschau",
+        "heal-dry": "reparatur selbstheilung vorschau"
+    ]
+
+    static func search(_ query: String) -> [BashModule] {
+        func normalize(_ value: String) -> String {
+            value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "de_DE"))
+        }
+        let query = normalize(query).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return Array(all.prefix(8)) }
+        let tokens = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        return all.compactMap { module -> (BashModule, Int)? in
+            let title = normalize(module.title)
+            let index = normalize([module.title, module.id, module.group.rawValue,
+                                   module.command.joined(separator: " "), searchAliases[module.id] ?? ""].joined(separator: " "))
+            if tokens.allSatisfy({ index.contains($0) }) {
+                return (module, title == query ? 1000 : title.hasPrefix(query) ? 800 : title.contains(query) ? 600 : 400)
+            }
+            guard tokens.count == 1 else { return nil }
+            var cursor = title.startIndex
+            for character in query {
+                guard let found = title[cursor...].firstIndex(of: character) else { return nil }
+                cursor = title.index(after: found)
+            }
+            return (module, 50)
+        }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }
+            .prefix(20).map(\.0)
     }
 }

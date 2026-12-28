@@ -4,6 +4,7 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 build/
+.build-sim/
 
 # Swift Package Manager
 # Build artifacts only — source trees under Packages/ (e.g. MeisterKit) must be tracked
@@ -35,3 +36,10 @@ __pycache__/
 
 # iOS test derivedData (this work)
 .build-sim/
+# Local Ruflo/agent state
+.claude-flow/
+.ruv-swarm/
+.swarm/
+agentdb.rvf
+agentdb.rvf.lock
+ruvector.db
