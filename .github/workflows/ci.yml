@@ -45,6 +45,7 @@ jobs:
         run: command -v xcodegen >/dev/null || brew install xcodegen
       - name: iOS unit tests on a simulator (no signing)
         run: |
+          bash scripts/ci/stub-design-system.sh
           xcodegen generate
           sim=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
