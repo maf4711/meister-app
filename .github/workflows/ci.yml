@@ -34,3 +34,23 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
       - name: Type-check iOS matching and photo helpers (no simulator launch)
         run: bash scripts/check-ios-helpers.sh
+  ios-tests:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5, Node 24
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: iOS unit tests on a simulator (no signing)
+        run: |
+          xcodegen generate
+          sim=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ids = [d["udid"] for runtime, found in sorted(devices.items()) if "iOS" in runtime
+                 for d in found if d["name"].startswith("iPhone")]
+          print(ids[-1])')
+          xcodebuild test -project Meister.xcodeproj -scheme MeisterIOS \
+            -destination "id=$sim" -derivedDataPath .build-sim CODE_SIGNING_ALLOWED=NO
