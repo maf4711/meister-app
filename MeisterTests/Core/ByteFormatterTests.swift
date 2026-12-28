@@ -29,9 +29,11 @@ final class ByteFormatterTests: XCTestCase {
         XCTAssertFalse(out.isEmpty)
     }
 
-    func testZeroContainsDigit() {
+    func testZeroNeverShowsANonZeroAmount() {
+        // ByteCountFormatter may spell zero out ("Zero KB" in English), so a digit is not guaranteed.
         let out = ByteSize.formatted(Int64(0))
-        XCTAssertTrue(containsDigit(out))
+        XCTAssertFalse(out.contains { ("1"..."9").contains($0) })
+        XCTAssertNotEqual(out, ByteSize.formatted(Int64(1)))
     }
 
     func testZeroContainsUnitLetter() {
